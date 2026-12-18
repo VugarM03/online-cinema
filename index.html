@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Моя галерея</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#141414;--card:#2a2a2a;--text:#f3f3f3;--muted:#a8a8a8;--red:#e50914;--pad:4vw}
+*{box-sizing:border-box;margin:0}
+body{background:var(--bg);color:var(--text);font-family:"Helvetica Neue",Arial,sans-serif;padding-bottom:40px}
+header{position:sticky;top:0;z-index:5;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px var(--pad);padding-top:calc(14px + env(safe-area-inset-top,0px));background:linear-gradient(#000c,#0000)}
+.logo{color:var(--red);font-weight:800;font-size:clamp(20px,4vw,28px);letter-spacing:1px}
+#q{background:#000a;border:1px solid #555;color:var(--text);padding:8px 12px;border-radius:4px;width:min(220px,45vw);font-size:15px}
+#q:focus,button:focus-visible,.card:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.hero{min-height:56vh;margin-top:-62px;display:flex;flex-direction:column;justify-content:flex-end;gap:14px;padding:100px var(--pad) 40px;background:linear-gradient(0deg,var(--bg) 4%,#0000 60%),linear-gradient(120deg,#5a0a10,#1a1a2e 70%)}
+.hero h1{font-size:clamp(30px,7vw,64px);max-width:14ch;line-height:1.05}
+.hero p{color:#ddd;max-width:46ch;font-size:clamp(14px,2vw,18px)}
+.btn{background:#fff;color:#000;border:0;border-radius:4px;padding:10px 22px;font-size:16px;font-weight:700;cursor:pointer;width:max-content}
+.btn:hover{background:#ddd}
+section{padding:18px 0 0}
+h2{font-size:clamp(16px,2.4vw,22px);padding:0 var(--pad);margin-bottom:10px}
+.row{display:flex;gap:10px;overflow-x:auto;padding:4px var(--pad) 14px;scroll-snap-type:x proximity;scrollbar-width:thin}
+.card{flex:0 0 auto;width:clamp(120px,17vw,200px);aspect-ratio:2/3;border-radius:6px;background:var(--card);position:relative;overflow:hidden;cursor:pointer;scroll-snap-align:start;border:0;color:inherit;text-align:left;padding:0}
+.card:hover{transform:scale(1.05);z-index:2;transition:transform .15s}
+.card img{width:100%;height:100%;object-fit:cover;display:block}
+.card .t{position:absolute;inset:auto 0 0;padding:28px 10px 10px;background:linear-gradient(0deg,#000e,#0000);font-weight:700;font-size:14px}
+.ph{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:12px;text-align:center;font-weight:800;font-size:18px}
+.empty{padding:30px var(--pad);color:var(--muted)}
+#modal{position:fixed;inset:0;background:#000d;display:none;align-items:center;justify-content:center;z-index:10;padding:16px}
+#modal.on{display:flex}
+.box{width:min(1100px,100%);background:#181818;border-radius:8px;overflow:hidden;max-height:100%;overflow-y:auto}
+video{width:100%;max-height:70vh;background:#000;display:block}
+.info{padding:16px 20px}
+.info h3{font-size:22px;margin-bottom:4px}
+.info p{color:var(--muted);font-size:14px}
+.msg{padding:40px 20px;text-align:center;color:var(--muted);background:#000}
+.close{float:right;background:#333;color:#fff;border:0;border-radius:50%;width:36px;height:36px;font-size:18px;cursor:pointer;margin:10px}
+@media (prefers-reduced-motion:reduce){.card:hover{transition:none}}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">МОЁ КИНО</div>
+  <input id="q" type="search" placeholder="Поиск" aria-label="Поиск по названию">
+</header>
+
+<div class="hero" id="hero"></div>
+<main id="rows"></main>
+
+<div id="modal" role="dialog" aria-modal="true">
+  <div class="box">
+    <button class="close" id="close" aria-label="Закрыть">✕</button>
+    <div id="player"></div>
+    <div class="info"><h3 id="mt"></h3><p id="md"></p></div>
+  </div>
+</div>
+
+<script>
+/* ===== ЗДЕСЬ ТЫ ДОБАВЛЯЕШЬ ФИЛЬМЫ =====
+   title  — название
+   year   — год
+   genre  — раздел, в котором фильм будет показан
+   desc   — короткое описание
+   poster — ссылка на картинку-постер (можно оставить пустым "")
+   src    — ссылка на видео MP4 в облаке (Backblaze B2)       */
+const MOVIES = [
+  {title:"Selahaddin: Yükselen Yıldız", year:2025, genre:"Новое", desc:"1 серия, дубляж на турецком, Full HD.", poster:"", src:"https://f003.backblazeb2.com/file/My-Cinema/Selahaddin+1.B%C3%B6l%C3%BCm+Y%C3%BCkselen+Y%C4%B1ld%C4%B1z+Full+Hd+T%C3%BCrk%C3%A7e+Dublaj.mp4"},
+  {title:"Пример фильма 2", year:2019, genre:"Новое", desc:"Описание второго фильма.", poster:"", src:""},
+  {title:"Пример фильма 3", year:2015, genre:"Новое", desc:"Описание третьего фильма.", poster:"", src:""},
+  {title:"Пример фильма 4", year:2010, genre:"Классика", desc:"Описание четвёртого фильма.", poster:"", src:""},
+  {title:"Пример фильма 5", year:2008, genre:"Классика", desc:"Описание пятого фильма.", poster:"", src:""},
+  {title:"Пример фильма 6", year:2003, genre:"Классика", desc:"Описание шестого фильма.", poster:"", src:""}
+];
+
+const $ = id => document.getElementById(id);
+const hues = t => [...t].reduce((a,c)=>a+c.charCodeAt(0),0)%360;
+
+function card(m){
+  const b = document.createElement("button");
+  b.className = "card";
+  b.setAttribute("aria-label", m.title);
+  if(m.poster){
+    b.innerHTML = '<img loading="lazy" alt="" src="'+m.poster+'"><div class="t"></div>';
+    b.querySelector(".t").textContent = m.title;
+  }else{
+    const h = hues(m.title);
+    b.innerHTML = '<div class="ph" style="background:linear-gradient(160deg,hsl('+h+' 55% 32%),hsl('+((h+50)%360)+' 50% 14%))"></div>';
+    b.firstChild.textContent = m.title;
+  }
+  b.onclick = () => openMovie(m);
+  return b;
+}
+
+function render(list){
+  const rows = $("rows"); rows.innerHTML = "";
+  if(!list.length){ rows.innerHTML = '<p class="empty">Ничего не найдено. Попробуй другое название.</p>'; return; }
+  const groups = {};
+  list.forEach(m => (groups[m.genre||"Фильмы"] ||= []).push(m));
+  Object.entries(groups).forEach(([g,items])=>{
+    const s = document.createElement("section");
+    const h = document.createElement("h2"); h.textContent = g;
+    const r = document.createElement("div"); r.className = "row";
+    items.forEach(m => r.appendChild(card(m)));
+    s.append(h,r); rows.appendChild(s);
+  });
+}
+
+function hero(){
+  const m = MOVIES[0]; if(!m){ $("hero").style.display="none"; return; }
+  $("hero").innerHTML = '<h1></h1><p></p><button class="btn">▶ Смотреть</button>';
+  $("hero").querySelector("h1").textContent = m.title;
+  $("hero").querySelector("p").textContent = m.desc;
+  $("hero").querySelector("button").onclick = () => openMovie(m);
+}
+
+function openMovie(m){
+  $("mt").textContent = m.title;
+  $("md").textContent = m.year + " · " + m.desc;
+  const p = $("player"); p.innerHTML = "";
+  if(m.src){
+    const v = document.createElement("video");
+    v.controls = true; v.autoplay = true; v.playsInline = true; v.src = m.src;
+    p.appendChild(v);
+  }else{
+    p.innerHTML = '<div class="msg">Видео не подключено. Добавь ссылку в поле src этого фильма.</div>';
+  }
+  $("modal").classList.add("on");
+}
+function closeMovie(){ $("player").innerHTML = ""; $("modal").classList.remove("on"); }
+
+$("close").onclick = closeMovie;
+$("modal").onclick = e => { if(e.target.id==="modal") closeMovie(); };
+document.addEventListener("keydown", e => { if(e.key==="Escape") closeMovie(); });
+$("q").oninput = e => {
+  const t = e.target.value.trim().toLowerCase();
+  render(MOVIES.filter(m => m.title.toLowerCase().includes(t)));
+};
+
+hero(); render(MOVIES);
+</script>
+</body>
+</html>
